@@ -12,9 +12,9 @@
 ---
 
 ## 👥 프로젝트 멤버 (Contributors)
-* **김민서** (Korea Aerospace University)
-* **최길모**
-* **이종원**
+* **김민서** (Korea Aerospace University, Department of Electronic and Avionics Engineering)
+* **최길모** (Korea Aerospace University)
+* **이종원** (Korea Aerospace University)
 
 ---
 
