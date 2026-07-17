@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>지표의 침묵 — 2026~2036 지표 추이 시뮬레이션</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
+    background: #ffffff;
+    color: #111111;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+    line-height: 1.6;
+  }
+  .lang-toggle { display:flex; gap:6px; justify-content:center; margin-bottom:16px; }
+  .lang-btn { border:1px solid #111; background:#fff; padding:3px 12px; font-size:11px; cursor:pointer; color:#111; }
+  .lang-btn.active { background:#111; color:#fff; }
+  .doc-header {
+    text-align: center; font-size: 12px; letter-spacing: 1px; padding: 8px 0;
+    border-top: 2px solid #111; border-bottom: 1px solid #111; margin-bottom: 20px;
+  }
+  h1 { text-align: center; font-size: 26px; font-weight: 700; letter-spacing: 3px; margin-bottom: 4px; }
+  .subtitle { text-align: center; font-size: 13px; color: #444; margin-bottom: 20px; }
+  .disclaimer { border: 1px solid #111; background: #f7f7f5; padding: 12px 16px; font-size: 12.5px; margin-bottom: 28px; }
+  h2 { font-size: 15px; font-weight: 700; border-left: 4px solid #111; padding-left: 8px; margin: 28px 0 14px; }
+  .controls-row { display:flex; align-items:center; gap:10px; margin-bottom: 8px; flex-wrap: wrap; }
+  .controls-row input[type=range] { flex:1; min-width: 160px; height: 4px; accent-color: #111; }
+  .year-badge { font-size: 20px; font-weight: 700; min-width: 62px; text-align: center; border: 1.5px solid #111; padding: 4px 8px; }
+  .play-btn, .reset-btn { border:1px solid #111; background:#fff; padding:6px 14px; font-size:12.5px; cursor:pointer; color:#111; }
+  .play-btn:hover, .reset-btn:hover { background:#111; color:#fff; }
+  .date-display { font-size: 12px; color: #444; margin-bottom: 18px; }
+  .status-box { border: 1px solid #111; padding: 14px 16px; margin-bottom: 24px; font-size: 13.5px; min-height: 64px; }
+  .status-box .status-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  canvas { max-width: 100%; }
+  .chart-note { font-size: 11px; color: #555; margin: 6px 0 16px; }
+  .legend-row { display:flex; gap:18px; font-size:11.5px; justify-content:center; margin-top:6px; color:#444; flex-wrap: wrap; }
+  .legend-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px; vertical-align:middle; }
+  .cheese-caption { font-size: 12px; margin-bottom: 14px; padding: 8px 10px; background: #f7f7f5; border: 1px solid #ccc; }
+  .track-endlabels { display:flex; justify-content:space-between; font-size:9.5px; color:#777; padding-left: 182px; margin-bottom: 4px; }
+  .cheese-wrap { border: 1px solid #111; padding: 20px 24px; margin-bottom: 10px; }
+  .cheese-layer-row { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+  .cheese-label { width:168px; font-size:12px; font-weight:700; flex-shrink:0; }
+  .cheese-track {
+    position: relative; flex:1; height:26px;
+    background: repeating-linear-gradient(90deg, #ddd, #ddd 1px, transparent 1px, transparent 20px);
+    border: 1px solid #999;
+  }
+  .threshold-marker { position:absolute; top:0; bottom:0; width:0; border-left:1.5px dashed #b00; }
+  .cheese-trail { position:absolute; top:3px; height:20px; background: rgba(0,0,0,0.12); }
+  .cheese-hole {
+    position:absolute; top:3px; width:20px; height:20px; border-radius:50%;
+    background:#fff; border:2px solid #111; transition: left 0.05s linear; cursor:pointer;
+  }
+  .cheese-hole:hover, .cheese-hole:focus { background:#eee; outline:none; }
+  .cheese-verdict { text-align:center; font-size:13px; font-weight:700; margin-top:8px; padding-top:10px; border-top:1px dashed #999; }
+  .floating-tooltip {
+    position: fixed; display:none; max-width: 260px; background:#fff; border: 1px solid #111;
+    padding: 8px 10px; font-size: 11px; line-height:1.5; z-index: 1000; pointer-events:none;
+    box-shadow: 2px 2px 0 rgba(0,0,0,0.15);
+  }
+  .footer-note { margin-top: 32px; padding-top: 12px; border-top: 1px dashed #111; font-size: 11.5px; color: #555; }
+</style>
+</head>
+<body>
+
+<div class="lang-toggle">
+  <button class="lang-btn active" id="langKo" onclick="applyLanguage('ko')">한국어</button>
+  <button class="lang-btn" id="langEn" onclick="applyLanguage('en')">English</button>
+</div>
+
+<div class="doc-header" id="docHeader">「지표의 침묵」 제안서 보완자료 · 참고용 시뮬레이션</div>
+<h1 id="mainTitle">지 표 의 침 묵</h1>
+<div class="subtitle" id="mainSubtitle">2026 → 2036 지표 추이 시뮬레이션 · 네 개의 구멍이 정렬되는 과정</div>
+
+<div class="disclaimer" id="disclaimerBox"></div>
+
+<h2 id="sectionYearTitle">연도 선택</h2>
+<div class="controls-row">
+  <button class="play-btn" id="playBtn" onclick="togglePlay()">재생</button>
+  <button class="reset-btn" id="resetBtn" onclick="resetSim()">초기화</button>
+  <input type="range" id="simSlider" min="0" max="100" step="1" value="0">
+  <div class="year-badge" id="yearBadge">2026</div>
+</div>
+<div class="date-display" id="dateDisplay"></div>
+
+<div class="status-box">
+  <div class="status-title" id="statusTitle"></div>
+  <div id="statusText"></div>
+</div>
+
+<h2 id="sectionChartTitle">지표 추이</h2>
+<canvas id="lineChart" height="240"></canvas>
+<div class="chart-note" id="chartNote"></div>
+<div class="legend-row">
+  <span><span class="legend-dot" style="background:#111"></span><span id="legend1"></span></span>
+  <span><span class="legend-dot" style="background:#888"></span><span id="legend2"></span></span>
+  <span><span class="legend-dot" style="background:#bb0000"></span><span id="legend3"></span></span>
+</div>
+
+<h2 id="sectionCheeseTitle">네 개의 구멍 — Swiss-cheese 정렬 시각화</h2>
+<div class="cheese-caption" id="cheeseCaption"></div>
+<div class="track-endlabels">
+  <span id="trackLeftLabel"></span>
+  <span id="trackRightLabel"></span>
+</div>
+<div class="cheese-wrap">
+  <div class="cheese-layer-row">
+    <div class="cheese-label" id="trackLabel1"></div>
+    <div class="cheese-track">
+      <div class="threshold-marker" style="left:82%"></div>
+      <div class="cheese-trail" id="trail1"></div>
+      <div class="cheese-hole" id="hole1" tabindex="0"></div>
+    </div>
+  </div>
+  <div class="cheese-layer-row">
+    <div class="cheese-label" id="trackLabel2"></div>
+    <div class="cheese-track">
+      <div class="threshold-marker" style="left:82%"></div>
+      <div class="cheese-trail" id="trail2"></div>
+      <div class="cheese-hole" id="hole2" tabindex="0"></div>
+    </div>
+  </div>
+  <div class="cheese-layer-row">
+    <div class="cheese-label" id="trackLabel3"></div>
+    <div class="cheese-track">
+      <div class="threshold-marker" style="left:82%"></div>
+      <div class="cheese-trail" id="trail3"></div>
+      <div class="cheese-hole" id="hole3" tabindex="0"></div>
+    </div>
+  </div>
+  <div class="cheese-layer-row">
+    <div class="cheese-label" id="trackLabel4"></div>
+    <div class="cheese-track">
+      <div class="threshold-marker" style="left:82%"></div>
+      <div class="cheese-trail" id="trail4"></div>
+      <div class="cheese-hole" id="hole4" tabindex="0"></div>
+    </div>
+  </div>
+  <div class="cheese-verdict" id="cheeseVerdict"></div>
+</div>
+
+<div class="footer-note" id="footerNote"></div>
+<div class="floating-tooltip" id="floatingTooltip" role="tooltip"></div>
+
+<script>
+/* ---------- 데이터 ---------- */
+const years = [2026,2027,2028,2029,2030,2031,2032,2033,2034,2035,2036];
+
+// 서한 본문에 명시된 세 지표 (2036년 종단값은 본문과 정확히 일치)
+const ethicalNonbirth = [11,14,17,21,25,29,33,37,41,44,47];
+const obituaryPhrase  = [0.5,1,1.5,2.5,3.5,4,9,18,30,45,63]; // index5(2031)=4 -> 본문 "5년 전 4%"와 일치
+const fertilityRate   = [0.75,0.71,0.66,0.60,0.54,0.48,0.42,0.36,0.31,0.27,0.24];
+
+// 네 담론의 "사회적 침투도" (0~100, 모든 트랙에서 동일한 의미: 낮음=주변부, 높음=결합임계)
+const hole1Data = [35,40,45,51,57,63,69,75,81,87,92]; // 담론1 비출산의 도덕화
+const hole2Data = [15,18,22,28,35,44,55,67,78,87,93]; // 담론3 AI후계자론
+const hole3Data = [42,47,52,58,63,68,73,79,84,89,94]; // 담론2 자기결정권 확장
+const hole4Data = [5,6,7,9,11,14,24,38,55,72,88];     // 담론4 지표의 침묵
+const THRESHOLD = 82;
+
+/* ---------- 번역 ---------- */
+const translations = {
+  ko: {
+    docHeader: "「지표의 침묵」 제안서 보완자료 · 참고용 시뮬레이션",
+    title: "지 표 의 침 묵",
+    subtitle: "2026 → 2036 지표 추이 시뮬레이션 · 네 개의 구멍이 정렬되는 과정",
+    disclaimer: "<strong>일러두기 —</strong> 본 페이지의 곡선은 실제 통계가 아니라, KAIST AI x 실패 아이디어 공모전 제안서 「지표의 침묵」의 Pre-Mortem 시나리오를 시각적으로 설명하기 위한 <strong>가상 추정 곡선</strong>입니다. 2036년 값(윤리적 비출산 47%, 부고 표준 문구 63%, 합계출산율 0.24)은 제안서 본문 수치이며, 중간 연도 값은 예시 보간값입니다.",
+    sectionYear: "연도 선택",
+    playLabel: "재생",
+    pauseLabel: "일시정지",
+    resetLabel: "초기화",
+    sectionChart: "지표 추이",
+    chartNote: "위 그래프는 서한 본문에 명시된 세 지표의 예시 추정치입니다. 아래 네 트랙은 각 담론의 사회적 침투도(별도의 추상 지표)를 보여줍니다.",
+    legend1: "윤리적 비출산 응답 비율(%)",
+    legend2: "부고 표준 문구 채택률(%)",
+    legend3: "합계출산율(우측 축)",
+    yAxisPercent: "비율 (%)",
+    yAxisRate: "합계출산율",
+    sectionCheese: "네 개의 구멍 — Swiss-cheese 정렬 시각화",
+    cheeseCaption: "각 트랙의 위치는 해당 담론이 사회 전반에 얼마나 자리잡았는지(사회적 침투도)를 나타냅니다. <strong>왼쪽 = 주변부 담론, 오른쪽 = 결합 임계 근접</strong> — 네 트랙 모두 같은 의미입니다. 네 담론 모두가 붉은 결합 임계선을 넘는 순간, 방어선 없이 결합이 완성됩니다.",
+    trackLeftLabel: "낮음 · 주변부 담론",
+    trackRightLabel: "높음 · 결합 임계",
+    track1: "담론 1 · 비출산의 도덕화",
+    track2: "담론 3 · AI 후계자론",
+    track3: "담론 2 · 자기결정권 확장",
+    track4: "담론 4 · 지표의 침묵",
+    tooltip1: "2018년 영국에서 시작된 담론이 2020년대 중반 한국 딩크족 담론과 결합하며 2026년 시점에 이미 어느 정도 자리잡았습니다. AI 추천 알고리즘이 이후 확산 속도를 가속합니다.",
+    tooltip2: "1988년 Moravec의 저작까지 거슬러 올라가는 오래된 담론이지만, 2026년까지는 대부분 학술적 사고실험 수준에 머물러 낮은 위치에서 출발합니다. AI가 실제로 인간을 능가하기 시작하며 가장 가파르게 상승합니다.",
+    tooltip3: "2018년 「연명의료결정법」 시행으로 이미 법적 기반이 있었고 2022년 조력존엄사법 발의로 논의가 진전 중이었기에, 네 담론 중 가장 높은 지점에서 출발합니다.",
+    tooltip4: "특정 사건이 아니라 감사 체계의 구조적 공백에서 비롯되어 2026년에는 가장 낮은 위치에서 시작합니다. AI 기반 만족도 최적화 시스템이 대통령 임기 중(2031~2036년) 전면 도입되며 뒤늦게, 그러나 가장 빠르게 임계선에 도달합니다.",
+    verdictLow: "구멍 정렬도: 낮음 — 담론들이 아직 형성 단계입니다",
+    verdictMid: "구멍 정렬도: 중간 — 담론들이 빠르게 확산되고 있습니다",
+    verdictHigh: "구멍 정렬도: 높음 — 결합 임계에 근접했습니다",
+    verdictDone: "구멍 정렬도: 완성 — 네 개의 구멍이 모두 임계선을 넘었습니다",
+    footer: "제안서 본문 — [제안서] 김민서_지표의 침묵.pdf 참고. 2026 KAIST AI x 실패 아이디어 공모전 제출작.",
+    statusByYear: {
+      2026: ["2026년 — 담론의 형성기", "네 담론이 각자의 궤도에서 개별적으로 존재합니다. 아직 결합의 조짐은 뚜렷하지 않습니다."],
+      2027: ["2027년", "비출산의 도덕화 담론이 한국 딩크족 담론과 결합하며 서서히 확산됩니다."],
+      2028: ["2028년", "AI 상담·의료 시스템 도입이 늘며 자기결정 프로세스의 숙려 시간이 눈에 띄게 줄어듭니다."],
+      2029: ["2029년", "AI가 인간의 지적 노동을 능가하는 사례가 누적되며 AI 후계자론이 빠르게 부상합니다."],
+      2030: ["2030년", "네 담론이 각각 가속되며 서로 접점을 만들기 시작합니다. 아직 결합은 완성되지 않았습니다."],
+      2031: ["2031년 — 대통령 취임", "서한의 화자가 대통령에 취임합니다. 네 신호를 인지하지만 위협으로 규정할 근거를 찾지 못합니다."],
+      2032: ["2032년", "만족도 최적화 시스템이 공공·민간에 전면 도입되며 지표의 침묵이 심화됩니다."],
+      2033: ["2033년", "자기결정권의 종적 확장이 임계선에 근접합니다."],
+      2034: ["2034년", "비출산의 도덕화와 AI 후계자론이 임계선을 넘습니다."],
+      2035: ["2035년", "지표의 침묵을 제외한 세 담론이 모두 임계선을 넘었습니다."],
+      2036: ["2036년 — 임기 마지막 날", "네 개의 구멍이 모두 정렬되었습니다. 실패는 누구의 악의도 없이, 만족도 지표상 성공으로 완성되었습니다."]
+    }
+  },
+  en: {
+    docHeader: "Supplementary material for \u201cThe Silence of Indicators\u201d \u00b7 illustrative simulation",
+    title: "THE SILENCE OF INDICATORS",
+    subtitle: "2026 \u2192 2036 indicator trend simulation \u00b7 how four holes come to align",
+    disclaimer: "<strong>Note \u2014</strong> The curves on this page are not real statistics. They are <strong>illustrative projections</strong> built to visualize the Pre-Mortem scenario in the proposal \u201cThe Silence of Indicators\u201d for the KAIST AI x Failure competition. The 2036 endpoints (47% ethical non-birth, 63% obituary phrase adoption, 0.24 fertility rate) are the figures stated in the proposal; intermediate years are illustrative interpolations.",
+    sectionYear: "Select year",
+    playLabel: "Play",
+    pauseLabel: "Pause",
+    resetLabel: "Reset",
+    sectionChart: "Indicator trends",
+    chartNote: "The chart above shows illustrative estimates for the three indicators named in the letter. The four tracks below show each discourse's social penetration \u2014 a separate, abstract measure.",
+    legend1: "Ethical non-birth response rate (%)",
+    legend2: "Obituary standard phrase adoption (%)",
+    legend3: "Total fertility rate (right axis)",
+    yAxisPercent: "Rate (%)",
+    yAxisRate: "Fertility rate",
+    sectionCheese: "Four holes \u2014 Swiss-cheese alignment visualization",
+    cheeseCaption: "Each track's position shows how deeply that discourse has taken hold in society. <strong>Left = marginal discourse, right = approaching the combination threshold</strong> \u2014 this meaning is the same on all four tracks. When all four discourses cross the red threshold line, they combine with no defense in place.",
+    trackLeftLabel: "Low \u00b7 marginal discourse",
+    trackRightLabel: "High \u00b7 combination threshold",
+    track1: "Discourse 1 \u00b7 Moralization of non-birth",
+    track2: "Discourse 3 \u00b7 AI successor theory",
+    track3: "Discourse 2 \u00b7 Vertical expansion of autonomy",
+    track4: "Discourse 4 \u00b7 Silence of indicators",
+    tooltip1: "Originating in the UK in 2018 and merging with Korea's DINK discourse in the mid-2020s, this discourse was already moderately established by 2026. AI recommendation algorithms then accelerate its spread.",
+    tooltip2: "Though its roots trace to Moravec's 1988 writing, this discourse remained a largely academic thought experiment until 2026, so it starts at the lowest point. It rises fastest once AI's actual capabilities begin surpassing humans.",
+    tooltip3: "With the 2018 Life-Sustaining Treatment Decision Act already in place and a 2022 assisted-dying bill under discussion, this discourse had a legal head start \u2014 the highest starting point of the four.",
+    tooltip4: "This discourse stems not from a single event but from a structural gap in oversight systems, so it starts lowest of all in 2026. It deepens latest \u2014 but fastest \u2014 as AI-based satisfaction optimization is fully rolled out during the president's own term (2031\u20132036).",
+    verdictLow: "Hole alignment: low \u2014 discourses are still forming",
+    verdictMid: "Hole alignment: moderate \u2014 discourses are spreading rapidly",
+    verdictHigh: "Hole alignment: high \u2014 approaching the combination threshold",
+    verdictDone: "Hole alignment: complete \u2014 all four holes have crossed the threshold",
+    footer: "See the full proposal \u2014 [\uc81c\uc548\uc11c] \uae40\ubbfc\uc11c_\uc9c0\ud45c\uc758 \uce68\ubb35.pdf. Submission for the 2026 KAIST AI x Failure Idea Competition.",
+    statusByYear: {
+      2026: ["2026 \u2014 discourses take shape", "The four discourses exist independently, each on its own track. There is no clear sign yet of combination."],
+      2027: ["2027", "The moralization of non-birth merges with Korea's DINK discourse and begins to spread gradually."],
+      2028: ["2028", "As AI counseling and medical systems spread, deliberation time in self-determination processes visibly shortens."],
+      2029: ["2029", "Cases of AI surpassing human intellectual labor accumulate, and the AI successor theory rises quickly."],
+      2030: ["2030", "All four discourses accelerate and begin to intersect. Combination is not yet complete."],
+      2031: ["2031 \u2014 presidential inauguration", "The letter's narrator takes office. The four signals are recognized, but no grounds are found to call them a threat."],
+      2032: ["2032", "Satisfaction-optimization systems are fully rolled out across public and private sectors, deepening the silence of indicators."],
+      2033: ["2033", "The vertical expansion of self-determination approaches the threshold."],
+      2034: ["2034", "The moralization of non-birth and the AI successor theory cross the threshold."],
+      2035: ["2035", "Three of the four discourses \u2014 all but the silence of indicators \u2014 have now crossed the threshold."],
+      2036: ["2036 \u2014 the last day in office", "All four holes have aligned. The failure was completed without anyone's malice \u2014 recorded as success on every indicator."]
+    }
+  }
+};
+
+let currentLang = 'ko';
+
+/* ---------- 시간 축 ---------- */
+const startDate = new Date(2026,0,1);
+const endDate   = new Date(2036,11,31);
+const totalDays = Math.round((endDate - startDate) / 86400000);
+
+let simDay = 0;
+let animating = false;
+let rafId = null;
+let lastTimestamp = null;
+const PLAY_DURATION_MS = 9000;
+
+/* ---------- 차트 ---------- */
+const ctx = document.getElementById('lineChart').getContext('2d');
+const chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    datasets: [
+      { label: 'ethical', data: [{x:2026,y:ethicalNonbirth[0]}], borderColor:'#111111', backgroundColor:'transparent',
+        yAxisID:'yPercent', tension:0.25, pointRadius: (c)=> c.dataIndex===c.dataset.data.length-1?6:2 },
+      { label: 'obituary', data: [{x:2026,y:obituaryPhrase[0]}], borderColor:'#888888', backgroundColor:'transparent',
+        yAxisID:'yPercent', tension:0.25, pointRadius: (c)=> c.dataIndex===c.dataset.data.length-1?6:2 },
+      { label: 'fertility', data: [{x:2026,y:fertilityRate[0]}], borderColor:'#bb0000', backgroundColor:'transparent',
+        yAxisID:'yRate', tension:0.25, borderDash:[4,3], pointRadius: (c)=> c.dataIndex===c.dataset.data.length-1?6:2 }
+    ]
+  },
+  options: {
+    responsive: true,
+    animation: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { type:'linear', min:2026, max:2036, ticks:{ stepSize:1 } },
+      yPercent: { type:'linear', position:'left', min:0, max:70, title:{ display:true, text:'비율 (%)' } },
+      yRate: { type:'linear', position:'right', min:0, max:0.9, grid:{ drawOnChartArea:false }, title:{ display:true, text:'합계출산율' } }
+    }
+  }
+});
+
+function getInterpolatedSeries(fullYears, fullValues, yearFraction) {
+  const points = [];
+  for (let i = 0; i < fullYears.length; i++) {
+    if (fullYears[i] <= yearFraction) {
+      points.push({ x: fullYears[i], y: fullValues[i] });
+    } else {
+      if (i === 0) break;
+      const y0 = fullYears[i-1], y1 = fullYears[i];
+      const v0 = fullValues[i-1], v1 = fullValues[i];
+      const frac = (yearFraction - y0) / (y1 - y0);
+      points.push({ x: yearFraction, y: v0 + (v1 - v0) * frac });
+      break;
+    }
+  }
+  if (points.length === 0) points.push({ x: fullYears[0], y: fullValues[0] });
+  return points;
+}
+
+function interpAt(dataArr, yearFraction) {
+  let idx = Math.floor(yearFraction) - 2026;
+  if (idx >= years.length - 1) return dataArr[dataArr.length-1];
+  if (idx < 0) idx = 0;
+  const frac = yearFraction - Math.floor(yearFraction);
+  return dataArr[idx] + (dataArr[idx+1] - dataArr[idx]) * frac;
+}
+
+function setHoleAndTrail(holeId, trailId, initialVal, currentVal) {
+  document.getElementById(holeId).style.left = `calc(${currentVal}% - 10px)`;
+  const trail = document.getElementById(trailId);
+  const left = Math.min(initialVal, currentVal);
+  const width = Math.abs(currentVal - initialVal);
+  trail.style.left = left + '%';
+  trail.style.width = width + '%';
+}
+
+function formatDate(d, lang) {
+  const y = d.getFullYear(), m = d.getMonth()+1, day = d.getDate();
+  if (lang === 'ko') return `${y}년 ${m}월 ${day}일`;
+  const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${monthNames[m-1]} ${day}, ${y}`;
+}
+
+function renderAtSimDay(sd) {
+  simDay = Math.max(0, Math.min(totalDays, sd));
+  document.getElementById('simSlider').value = simDay;
+
+  const yearFraction = 2026 + (simDay / totalDays) * 10;
+  const flooredYear = Math.max(2026, Math.min(2036, Math.floor(yearFraction)));
+  document.getElementById('yearBadge').textContent = Math.max(2026, Math.min(2036, Math.round(yearFraction)));
+
+  const displayDate = new Date(2026,0,1);
+  displayDate.setDate(displayDate.getDate() + Math.round(simDay));
+  document.getElementById('dateDisplay').textContent = formatDate(displayDate, currentLang);
+
+  chart.data.datasets[0].data = getInterpolatedSeries(years, ethicalNonbirth, yearFraction);
+  chart.data.datasets[1].data = getInterpolatedSeries(years, obituaryPhrase, yearFraction);
+  chart.data.datasets[2].data = getInterpolatedSeries(years, fertilityRate, yearFraction);
+  chart.update('none');
+
+  const v1 = interpAt(hole1Data, yearFraction);
+  const v2 = interpAt(hole2Data, yearFraction);
+  const v3 = interpAt(hole3Data, yearFraction);
+  const v4 = interpAt(hole4Data, yearFraction);
+  setHoleAndTrail('hole1','trail1', hole1Data[0], v1);
+  setHoleAndTrail('hole2','trail2', hole2Data[0], v2);
+  setHoleAndTrail('hole3','trail3', hole3Data[0], v3);
+  setHoleAndTrail('hole4','trail4', hole4Data[0], v4);
+
+  const t = translations[currentLang];
+  const [sTitle, sText] = t.statusByYear[flooredYear] || t.statusByYear[2036];
+  document.getElementById('statusTitle').textContent = sTitle;
+  document.getElementById('statusText').textContent = sText;
+
+  const minVal = Math.min(v1, v2, v3, v4);
+  let verdictKey;
+  if (minVal < 40) verdictKey = 'verdictLow';
+  else if (minVal < 65) verdictKey = 'verdictMid';
+  else if (minVal < THRESHOLD) verdictKey = 'verdictHigh';
+  else verdictKey = 'verdictDone';
+  document.getElementById('cheeseVerdict').textContent = t[verdictKey];
+}
+
+/* ---------- 재생 제어 ---------- */
+function daysPerMs() { return totalDays / PLAY_DURATION_MS; }
+
+function updatePlayButtonLabel() {
+  document.getElementById('playBtn').textContent = animating
+    ? translations[currentLang].pauseLabel
+    : translations[currentLang].playLabel;
+}
+
+function playStep(ts) {
+  if (!animating) return;
+  if (lastTimestamp === null) lastTimestamp = ts;
+  const delta = ts - lastTimestamp;
+  lastTimestamp = ts;
+  simDay += delta * daysPerMs();
+  if (simDay >= totalDays) {
+    renderAtSimDay(totalDays);
+    animating = false;
+    updatePlayButtonLabel();
+    return;
+  }
+  renderAtSimDay(simDay);
+  rafId = requestAnimationFrame(playStep);
+}
+
+function startPlay() {
+  if (simDay >= totalDays) simDay = 0;
+  animating = true;
+  lastTimestamp = null;
+  updatePlayButtonLabel();
+  rafId = requestAnimationFrame(playStep);
+}
+
+function pausePlay() {
+  animating = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  updatePlayButtonLabel();
+}
+
+function togglePlay() {
+  if (animating) pausePlay(); else startPlay();
+}
+
+function resetSim() {
+  pausePlay();
+  renderAtSimDay(0);
+}
+
+document.getElementById('simSlider').min = 0;
+document.getElementById('simSlider').max = totalDays;
+document.getElementById('simSlider').step = 1;
+document.getElementById('simSlider').addEventListener('input', (e) => {
+  pausePlay();
+  renderAtSimDay(parseFloat(e.target.value));
+});
+
+/* ---------- 툴팁 ---------- */
+function showTooltip(el, text) {
+  const tip = document.getElementById('floatingTooltip');
+  tip.innerHTML = text;
+  tip.style.display = 'block';
+  const rect = el.getBoundingClientRect();
+  let left = rect.left + rect.width/2 - tip.offsetWidth/2;
+  left = Math.max(8, Math.min(left, window.innerWidth - tip.offsetWidth - 8));
+  let top = rect.top - tip.offsetHeight - 10;
+  if (top < 8) top = rect.bottom + 10;
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+function hideTooltip() {
+  document.getElementById('floatingTooltip').style.display = 'none';
+}
+function wireTooltip(holeId, tooltipKey) {
+  const el = document.getElementById(holeId);
+  const show = () => showTooltip(el, translations[currentLang][tooltipKey]);
+  el.addEventListener('mouseenter', show);
+  el.addEventListener('focus', show);
+  el.addEventListener('mouseleave', hideTooltip);
+  el.addEventListener('blur', hideTooltip);
+  el.addEventListener('click', () => {
+    const tip = document.getElementById('floatingTooltip');
+    if (tip.style.display === 'block') hideTooltip(); else show();
+  });
+}
+wireTooltip('hole1','tooltip1');
+wireTooltip('hole2','tooltip2');
+wireTooltip('hole3','tooltip3');
+wireTooltip('hole4','tooltip4');
+
+/* ---------- 언어 적용 ---------- */
+function applyLanguage(lang) {
+  currentLang = lang;
+  const t = translations[lang];
+  document.getElementById('langKo').classList.toggle('active', lang==='ko');
+  document.getElementById('langEn').classList.toggle('active', lang==='en');
+  document.documentElement.lang = lang;
+
+  document.getElementById('docHeader').textContent = t.docHeader;
+  document.getElementById('mainTitle').textContent = t.title;
+  document.getElementById('mainSubtitle').textContent = t.subtitle;
+  document.getElementById('disclaimerBox').innerHTML = t.disclaimer;
+  document.getElementById('sectionYearTitle').textContent = t.sectionYear;
+  document.getElementById('resetBtn').textContent = t.resetLabel;
+  document.getElementById('sectionChartTitle').textContent = t.sectionChart;
+  document.getElementById('chartNote').textContent = t.chartNote;
+  document.getElementById('legend1').textContent = t.legend1;
+  document.getElementById('legend2').textContent = t.legend2;
+  document.getElementById('legend3').textContent = t.legend3;
+  document.getElementById('sectionCheeseTitle').textContent = t.sectionCheese;
+  document.getElementById('cheeseCaption').innerHTML = t.cheeseCaption;
+  document.getElementById('trackLeftLabel').textContent = t.trackLeftLabel;
+  document.getElementById('trackRightLabel').textContent = t.trackRightLabel;
+  document.getElementById('trackLabel1').textContent = t.track1;
+  document.getElementById('trackLabel2').textContent = t.track2;
+  document.getElementById('trackLabel3').textContent = t.track3;
+  document.getElementById('trackLabel4').textContent = t.track4;
+  document.getElementById('footerNote').textContent = t.footer;
+
+  chart.options.scales.yPercent.title.text = t.yAxisPercent;
+  chart.options.scales.yRate.title.text = t.yAxisRate;
+  chart.update('none');
+
+  updatePlayButtonLabel();
+  renderAtSimDay(simDay);
+}
+
+/* ---------- 초기화 ---------- */
+renderAtSimDay(0);
+applyLanguage('ko');
+</script>
+
+</body>
+</html>
